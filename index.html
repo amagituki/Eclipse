@@ -1,0 +1,1298 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>⚔️ ECLIPSE IDLE - 戦姫と黄昏の塔</title>
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0b0914">
+  <style>
+    :root {
+      --bg: #0b0914;
+      --panel: #151226;
+      --panel-light: #1f1b38;
+      --border: #322b59;
+      --gold: #f5c26b;
+      --crimson: #f43f5e;
+      --cyan: #38bdf8;
+      --text: #f3effa;
+      --muted: #9890b8;
+    }
+    * { box-sizing: border-box; user-select: none; }
+    body {
+      margin: 0;
+      padding: 12px 10px 28px;
+      background: radial-gradient(circle at top, #1d1638 0%, #0b0914 75%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .app {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* ヘッダー：戦力＆資源バー */
+    .top-bar {
+      background: linear-gradient(135deg, #1b1633, #110e21);
+      border: 1px solid var(--gold);
+      border-radius: 16px;
+      padding: 12px 14px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    }
+    .bp-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .bp-label {
+      font-size: 0.72rem;
+      color: var(--gold);
+      letter-spacing: 1px;
+      font-weight: bold;
+    }
+    .bp-value {
+      font-size: 1.65rem;
+      font-weight: 900;
+      color: #ffffff;
+      text-shadow: 0 0 12px rgba(245, 194, 107, 0.5);
+      font-variant-numeric: tabular-nums;
+    }
+    .stage-pill {
+      background: rgba(244, 63, 94, 0.2);
+      border: 1px solid var(--crimson);
+      color: #fda4af;
+      font-size: 0.8rem;
+      font-weight: 900;
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+    .res-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: rgba(0,0,0,0.35);
+      padding: 6px 8px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: bold;
+    }
+    .res-item {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* バトルステージ画面 */
+    .stage-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+      position: relative;
+      overflow: hidden;
+    }
+    .stage-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .idle-rate {
+      color: #6ee7b7;
+      font-weight: bold;
+    }
+    .arena {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 10px;
+      background: radial-gradient(circle at center, #251e47 0%, #0f0c1d 100%);
+      border-radius: 14px;
+      border: 1px solid #2b2452;
+      margin-bottom: 10px;
+      min-height: 124px;
+    }
+    .fighter {
+      width: 44%;
+      text-align: center;
+    }
+    .fighter-svg {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 4px;
+      transition: transform 0.15s ease;
+    }
+    .fighter-svg.hit {
+      transform: translateX(6px) scale(1.1);
+    }
+    .fighter-svg.enemy-hit {
+      transform: translateX(-6px) scale(1.1);
+    }
+    .fighter-name {
+      font-size: 0.78rem;
+      font-weight: bold;
+      margin-bottom: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .hp-bar-bg {
+      height: 7px;
+      background: #090712;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #332c5c;
+    }
+    .hp-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #10b981, #34d399);
+      transition: width 0.2s ease;
+    }
+    .hp-bar-fill.enemy {
+      background: linear-gradient(90deg, #e11d48, #fb7185);
+    }
+    .hp-text {
+      font-size: 0.68rem;
+      color: var(--muted);
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .vs-badge {
+      font-size: 0.85rem;
+      font-weight: 900;
+      color: var(--gold);
+    }
+
+    /* バトルログ */
+    .battle-log {
+      background: #090712;
+      border: 1px solid #251f47;
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 0.75rem;
+      color: #cbd5e1;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      margin-bottom: 10px;
+    }
+
+    /* アクションボタン群 */
+    .stage-actions {
+      display: grid;
+      grid-template-columns: 1fr 1.35fr;
+      gap: 8px;
+    }
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 11px 10px;
+      font-size: 0.85rem;
+      font-weight: 900;
+      cursor: pointer;
+      transition: transform 0.1s ease, opacity 0.2s ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-chest {
+      background: #1f1b38;
+      border: 1px solid var(--gold);
+      color: var(--gold);
+    }
+    .btn-boss {
+      background: linear-gradient(135deg, #e11d48, #be123c);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(225, 29, 72, 0.4);
+    }
+    .btn-boss.boss-mode {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #0b0914;
+    }
+
+    /* タブナビゲーション */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: var(--panel);
+      padding: 5px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 9px 4px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--panel-light);
+      color: var(--gold);
+      border: 1px solid rgba(245, 194, 107, 0.4);
+    }
+
+    /* コンテンツパネル */
+    .tab-panel {
+      display: none;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+    }
+    .tab-panel.active {
+      display: block;
+    }
+
+    /* キャラ育成タブ */
+    .hero-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--panel-light);
+      padding: 10px 12px;
+      border-radius: 12px;
+      margin-bottom: 10px;
+    }
+    .hero-title {
+      font-size: 0.95rem;
+      font-weight: 900;
+      color: #ffffff;
+    }
+    .hero-sub {
+      font-size: 0.75rem;
+      color: var(--gold);
+    }
+    .stat-list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .stat-box {
+      background: #0d0a1a;
+      border: 1px solid #262047;
+      border-radius: 10px;
+      padding: 7px 10px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+    }
+    .stat-box span:first-child { color: var(--muted); }
+    .stat-box span:last-child { font-weight: bold; color: #f8fafc; }
+
+    .upgrade-row {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .upg-btn {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      background: linear-gradient(90deg, #1e1a36, #28224a);
+      border: 1px solid #3f3670;
+      color: #ffffff;
+      padding: 11px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .upg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .upg-name { font-size: 0.85rem; font-weight: 900; }
+    .upg-desc { font-size: 0.72rem; color: #a5b4fc; }
+    .upg-cost {
+      font-size: 0.82rem;
+      font-weight: 900;
+      color: var(--gold);
+      background: rgba(0,0,0,0.4);
+      padding: 5px 10px;
+      border-radius: 8px;
+    }
+
+    /* 装備スロット＆バッグ */
+    .equip-slots {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .slot-card {
+      background: #0d0a1a;
+      border: 1px solid #2f2859;
+      border-radius: 12px;
+      padding: 8px 6px;
+      text-align: center;
+    }
+    .slot-type {
+      font-size: 0.68rem;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+    .slot-name {
+      font-size: 0.75rem;
+      font-weight: 900;
+      margin-bottom: 2px;
+      min-height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .slot-stat {
+      font-size: 0.68rem;
+      color: #6ee7b7;
+    }
+
+    .bag-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .bag-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 210px;
+      overflow-y: auto;
+    }
+    .bag-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #0d0a1a;
+      border: 1px solid #262047;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.76rem;
+    }
+    .item-actions {
+      display: flex;
+      gap: 5px;
+    }
+    .mini-btn {
+      border: none;
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-size: 0.72rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .mini-equip { background: #0284c7; color: white; }
+    .mini-sell { background: #334155; color: #cbd5e1; }
+
+    /* レアリティ色 */
+    .r-N { color: #94a3b8; }
+    .r-R { color: #38bdf8; }
+    .r-SR { color: #c084fc; }
+    .r-SSR { color: #f5c26b; text-shadow: 0 0 8px rgba(245,194,107,0.4); }
+    .r-UR { color: #fb7185; text-shadow: 0 0 10px rgba(251,113,133,0.6); }
+
+    /* 鍛造（ガチャ）タブ */
+    .summon-box {
+      text-align: center;
+      padding: 8px 4px;
+    }
+    .summon-title {
+      font-size: 1rem;
+      font-weight: 900;
+      color: var(--gold);
+      margin-bottom: 4px;
+    }
+    .summon-rates {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+    .summon-btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .btn-summon {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: white;
+      padding: 12px 8px;
+      border-radius: 12px;
+      border: 1px solid #60a5fa;
+      font-weight: 900;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .btn-summon.ten {
+      background: linear-gradient(135deg, #d97706, #b45309);
+      border-color: #fde047;
+    }
+    .btn-summon:disabled { opacity: 0.4; cursor: not-allowed; }
+    .summon-result {
+      background: #090712;
+      border: 1px solid #2a2352;
+      border-radius: 12px;
+      padding: 10px;
+      min-height: 90px;
+      font-size: 0.78rem;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      justify-content: center;
+    }
+
+    /* オフライン報酬モーダル */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 4, 12, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 999;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-card {
+      background: var(--panel);
+      border: 1px solid var(--gold);
+      border-radius: 20px;
+      padding: 20px;
+      max-width: 340px;
+      width: 100%;
+      text-align: center;
+    }
+    .modal-title {
+      font-size: 1.05rem;
+      font-weight: 900;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+    .modal-body {
+      font-size: 0.85rem;
+      color: #e2e8f0;
+      margin-bottom: 14px;
+      line-height: 1.6;
+    }
+
+    .footer-tools {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      margin-top: 4px;
+    }
+    .link-btn {
+      background: none;
+      border: none;
+      color: #64748b;
+      font-size: 0.72rem;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <!-- トップ戦力＆資源 -->
+  <div class="top-bar">
+    <div class="bp-row">
+      <div>
+        <div class="bp-label">TOTAL POWER (総戦力)</div>
+        <div id="bp-value" class="bp-value">1,250</div>
+      </div>
+      <div id="stage-pill" class="stage-pill">STAGE 1-1</div>
+    </div>
+    <div class="res-grid">
+      <div class="res-item">🪙 <span id="res-gold">0</span></div>
+      <div class="res-item">✨ <span id="res-exp">0</span></div>
+      <div class="res-item">💎 <span id="res-gem">300</span></div>
+    </div>
+  </div>
+
+  <!-- ステージ＆自動バトル -->
+  <div class="stage-card">
+    <div class="stage-header">
+      <span id="stage-name">黄昏の辺境・第1層</span>
+      <span id="idle-rate" class="idle-rate">放置収益: +60🪙 /分</span>
+    </div>
+
+    <div class="arena">
+      <!-- 味方キャラ SVG -->
+      <div class="fighter">
+        <div id="hero-svg" class="fighter-svg">
+          <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="40" cy="40" r="34" fill="#1e1b4b" stroke="#f5c26b" stroke-width="2"/>
+            <polygon points="40,14 54,38 40,66 26,38" fill="#38bdf8" opacity="0.85"/>
+            <polygon points="40,18 50,38 40,60 30,38" fill="#e0f2fe"/>
+            <line x1="20" y1="58" x2="62" y2="18" stroke="#fde047" stroke-width="3.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="fighter-name">蒼穹の戦姫 セレナ</div>
+        <div class="hp-bar-bg"><div id="hero-hp-bar" class="hp-bar-fill"></div></div>
+        <div id="hero-hp-text" class="hp-text">1000 / 1000</div>
+      </div>
+
+      <div class="vs-badge">VS</div>
+
+      <!-- 敵・ボス SVG -->
+      <div class="fighter">
+        <div id="enemy-svg" class="fighter-svg">
+          <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="40" cy="40" r="34" fill="#2d111e" stroke="#f43f5e" stroke-width="2"/>
+            <polygon points="40,15 62,35 55,64 25,64 18,35" fill="#e11d48"/>
+            <circle cx="32" cy="38" r="3.5" fill="#fde047"/>
+            <circle cx="48" cy="38" r="3.5" fill="#fde047"/>
+          </svg>
+        </div>
+        <div id="enemy-name" class="fighter-name">影の哨兵</div>
+        <div class="hp-bar-bg"><div id="enemy-hp-bar" class="hp-bar-fill enemy"></div></div>
+        <div id="enemy-hp-text" class="hp-text">500 / 500</div>
+      </div>
+    </div>
+
+    <div id="battle-log" class="battle-log">自動探索中… 敵を倒して資源を集めています</div>
+
+    <div class="stage-actions">
+      <button type="button" id="btn-fast" class="btn btn-chest">⚡ 高速戦闘 (2時間分)</button>
+      <button type="button" id="btn-boss" class="btn btn-boss">⚔️ ステージボスに挑戦</button>
+    </div>
+  </div>
+
+  <!-- メインメニュータブ -->
+  <div class="tabs">
+    <button type="button" class="tab-btn active" data-tab="hero">💃 戦姫育成</button>
+    <button type="button" class="tab-btn" data-tab="equip">🛡️ 武具装備</button>
+    <button type="button" class="tab-btn" data-tab="summon">🔮 聖遺物召喚</button>
+  </div>
+
+  <!-- タブ1：キャラ育成 -->
+  <div id="tab-hero" class="tab-panel active">
+    <div class="hero-banner">
+      <div>
+        <div class="hero-title">蒼穹の戦姫 セレナ</div>
+        <div id="hero-rank-label" class="hero-sub">覚醒ランク ★1 ／ 固有スキル: 星屑の連撃</div>
+      </div>
+      <div style="font-size:1.3rem; font-weight:900; color:var(--gold);">Lv.<span id="hero-lv">1</span></div>
+    </div>
+
+    <div class="stat-list">
+      <div class="stat-box"><span>攻撃力</span><span id="stat-atk">120</span></div>
+      <div class="stat-box"><span>最大HP</span><span id="stat-hp">1,000</span></div>
+      <div class="stat-box"><span>会心率</span><span id="stat-crit">10%</span></div>
+      <div class="stat-box"><span>会心ダメージ</span><span id="stat-cdmg">150%</span></div>
+    </div>
+
+    <div class="upgrade-row">
+      <button type="button" id="btn-lvup" class="upg-btn">
+        <div>
+          <div class="upg-name">✨ レベルアップ (+1 Lv)</div>
+          <div class="upg-desc">攻撃力・最大HPが基礎上昇</div>
+        </div>
+        <div id="cost-lvup" class="upg-cost">100 ✨</div>
+      </button>
+
+      <button type="button" id="btn-train" class="upg-btn">
+        <div>
+          <div class="upg-name">⚔️ 武器錬磨 (Lv.<span id="train-lv">1</span>)</div>
+          <div class="upg-desc">攻撃力と会心率を大幅強化</div>
+        </div>
+        <div id="cost-train" class="upg-cost">150 🪙</div>
+      </button>
+
+      <button type="button" id="btn-awaken" class="upg-btn">
+        <div>
+          <div class="upg-name">🌟 戦姫覚醒 (★<span id="awaken-lv">1</span> → ★<span id="awaken-next">2</span>)</div>
+          <div class="upg-desc">全ステータス倍率 +25% ＆ 会心ダメUP</div>
+        </div>
+        <div id="cost-awaken" class="upg-cost">200 💎</div>
+      </button>
+    </div>
+  </div>
+
+  <!-- タブ2：武具装備 -->
+  <div id="tab-equip" class="tab-panel">
+    <div class="equip-slots">
+      <div class="slot-card">
+        <div class="slot-type">武器 (WEAPON)</div>
+        <div id="slot-weapon-name" class="slot-name r-N">見習いの剣</div>
+        <div id="slot-weapon-stat" class="slot-stat">攻撃 +15</div>
+      </div>
+      <div class="slot-card">
+        <div class="slot-type">防具 (ARMOR)</div>
+        <div id="slot-armor-name" class="slot-name r-N">布の胸当て</div>
+        <div id="slot-armor-stat" class="slot-stat">HP +120</div>
+      </div>
+      <div class="slot-card">
+        <div class="slot-type">聖遺物 (RELIC)</div>
+        <div id="slot-relic-name" class="slot-name r-N">欠けた魔石</div>
+        <div id="slot-relic-stat" class="slot-stat">会心 +2%</div>
+      </div>
+    </div>
+
+    <div class="bag-header">
+      <span>所持武具バッグ (<span id="bag-count">0</span>/20)</span>
+      <button type="button" id="btn-sell-weak" class="mini-btn mini-sell">低レア一括売却</button>
+    </div>
+    <div id="bag-list" class="bag-list"></div>
+  </div>
+
+  <!-- タブ3：聖遺物召喚（装備ガチャ） -->
+  <div id="tab-summon" class="tab-panel">
+    <div class="summon-box">
+      <div class="summon-title">🔮 黄昏の武具鍛造・召喚</div>
+      <div class="summon-rates">排出率: UR 3% / SSR 12% / SR 25% / R 35% / N 25%<br>※ステージが進むほど高ランク装備が出現！</div>
+      <div class="summon-btns">
+        <button type="button" id="btn-summon-1" class="btn-summon">1回鍛造 (100 💎)</button>
+        <button type="button" id="btn-summon-10" class="btn-summon ten">10連鍛造 (900 💎)</button>
+      </div>
+      <div id="summon-result" class="summon-result">
+        <span style="color:var(--muted);">💎を使って強力な武具を召喚しよう！</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-tools">
+    <button type="button" id="btn-sound" class="link-btn">🔊 効果音: ON</button>
+    <button type="button" id="btn-reset-save" class="link-btn">🗑️ データ初期化</button>
+  </div>
+</div>
+
+<!-- オフライン放置報酬モーダル -->
+<div id="offline-modal" class="modal-backdrop">
+  <div class="modal-card">
+    <div class="modal-title">🌙 オフライン放置報酬</div>
+    <div id="offline-text" class="modal-body"></div>
+    <button type="button" id="btn-close-offline" class="btn btn-boss" style="width:100%;">報酬を受け取る</button>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const SAVE_KEY = 'eclipse_idle_save_v1';
+
+  // 初期セーブデータ
+  const defaultState = {
+    stage: 1,
+    gold: 200,
+    exp: 150,
+    gem: 500,
+    lv: 1,
+    trainLv: 1,
+    awakenLv: 1,
+    fastCount: 3,
+    equipped: {
+      weapon: { id: 'init1', slot: 'weapon', rarity: 'N', name: '見習いの細剣', atk: 15, hp: 0, crit: 0 },
+      armor:  { id: 'init2', slot: 'armor',  rarity: 'N', name: '旅人の外套',   atk: 0,  hp: 120, crit: 0 },
+      relic:  { id: 'init3', slot: 'relic',  rarity: 'N', name: '微光の欠片',   atk: 5,  hp: 40, crit: 2 }
+    },
+    bag: [],
+    lastTimestamp: Date.now()
+  };
+
+  let state = loadState();
+  let soundOn = true;
+  let isBossFight = false;
+  let bossInterval = null;
+
+  // 戦闘用一時変数
+  let mobHp = 100;
+  let mobMaxHp = 100;
+  let heroBattleHp = 1000;
+  let bossHp = 1000;
+  let bossMaxHp = 1000;
+
+  function loadState() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SAVE_KEY));
+      if (raw && typeof raw.stage === 'number') {
+       return Object.assign({}, defaultState, raw);
+      }
+    } catch (e) {}
+    return JSON.parse(JSON.stringify(defaultState));
+  }
+
+  function saveState() {
+    state.lastTimestamp = Date.now();
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    } catch (e) {}
+  }
+
+  function fmt(n) {
+    if (n >= 1e8) return (n / 1e8).toFixed(2) + '億';
+    if (n >= 1e4) return (n / 1e4).toFixed(1) + '万';
+    return Math.floor(n).toLocaleString('ja-JP');
+  }
+
+  // --- 効果音 (Web Audio API) ---
+  let audioCtx = null;
+  function playTone(freq, type = 'triangle', dur = 0.12, vol = 0.15) {
+    if (!soundOn) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  // --- ステータス＆戦力計算 ---
+  function getStats() {
+    const eqW = state.equipped.weapon || { atk: 0, hp: 0, crit: 0 };
+    const eqA = state.equipped.armor  || { atk: 0, hp: 0, crit: 0 };
+    const eqR = state.equipped.relic  || { atk: 0, hp: 0, crit: 0 };
+
+    const awakenMult = 1 + (state.awakenLv - 1) * 0.25;
+    const baseAtk = (80 + state.lv * 24 + state.trainLv * 32 + eqW.atk + eqA.atk + eqR.atk);
+    const baseHp  = (700 + state.lv * 190 + state.trainLv * 110 + eqW.hp + eqA.hp + eqR.hp);
+
+    const atk = Math.floor(baseAtk * awakenMult);
+    const maxHp = Math.floor(baseHp * awakenMult);
+    const crit = Math.min(85, 8 + Math.floor(state.trainLv * 0.8) + eqW.crit + eqA.crit + eqR.crit);
+    const critDmg = 150 + (state.awakenLv - 1) * 15;
+
+    // 戦力(BP)算出式
+    const bp = Math.floor(atk * 4.5 + maxHp * 0.65 + crit * 35 + state.awakenLv * 300);
+
+    return { atk, maxHp, crit, critDmg, bp };
+  }
+
+  function getCosts() {
+    return {
+      lvup: Math.floor(80 * Math.pow(1.22, state.lv - 1)),
+      train: Math.floor(120 * Math.pow(1.25, state.trainLv - 1)),
+      awaken: 200 + (state.awakenLv - 1) * 150
+    };
+  }
+
+  function getStageInfo(st) {
+    const chapter = Math.ceil(st / 5);
+    const sub = ((st - 1) % 5) + 1;
+    const goldPerMin = Math.floor(60 * Math.pow(1.18, st - 1));
+    const expPerMin = Math.floor(50 * Math.pow(1.18, st - 1));
+    const bossHp = Math.floor(950 * Math.pow(1.36, st - 1));
+    const bossAtk = Math.floor(75 * Math.pow(1.31, st - 1));
+    return {
+      code: `${chapter}-${sub}`,
+      title: `黄昏の塔・第${chapter}層-${sub}`,
+      goldPerMin,
+      expPerMin,
+      bossHp,
+      bossAtk,
+      bossName: sub === 5 ? `【大ボス】深淵の守護者` : `領域の番人 Lv.${st * 3}`
+    };
+  }
+
+  // --- 装備生成システム ---
+  const RARITIES = [
+    { key: 'N',   weight: 25, mult: 1.0, sell: 40 },
+    { key: 'R',   weight: 35, mult: 1.6, sell: 100 },
+    { key: 'SR',  weight: 25, mult: 2.6, sell: 260 },
+    { key: 'SSR', weight: 12, mult: 4.2, sell: 700 },
+    { key: 'UR',  weight: 3,  mult: 7.0, sell: 2000 }
+  ];
+  const EQUIP_NAMES = {
+    weapon: ['銀翼の細剣', '紅蓮の魔導書', '星屑の大鎌', '黄昏の聖剣', '神罰の槍'],
+    armor:  ['月影のドレス', '竜鱗の胸当て', '聖女の法衣', '星辰の戦装束', '不滅の聖鎧'],
+    relic:  ['蒼穹の懐中時計', '深淵の指輪', '太陽の聖杯', '女神の涙石', '創世の宝珠']
+  };
+
+  function generateEquipment(forcedMinRarity = null) {
+    let roll = Math.random() * 100;
+    let chosen = RARITIES[0];
+    let acc = 0;
+    for (const r of RARITIES) {
+      acc += r.weight;
+      if (roll <= acc) { chosen = r; break; }
+    }
+    if (forcedMinRarity === 'SR' && (chosen.key === 'N' || chosen.key === 'R')) {
+      chosen = RARITIES[2];
+    }
+
+    const slots = ['weapon', 'armor', 'relic'];
+    const slot = slots[Math.floor(Math.random() * slots.length)];
+    const names = EQUIP_NAMES[slot];
+    const baseName = names[Math.min(names.length - 1, RARITIES.indexOf(chosen))];
+    const stageScale = Math.pow(1.16, state.stage - 1);
+
+    let atk = 0, hp = 0, crit = 0;
+    if (slot === 'weapon') {
+      atk = Math.floor((22 + Math.random() * 10) * chosen.mult * stageScale);
+      crit = chosen.key === 'SSR' || chosen.key === 'UR' ? Math.floor(3 + Math.random() * 5) : 0;
+    } else if (slot === 'armor') {
+      hp = Math.floor((180 + Math.random() * 60) * chosen.mult * stageScale);
+      atk = chosen.key === 'UR' ? Math.floor(25 * stageScale) : 0;
+    } else {
+      crit = Math.min(20, Math.floor((2 + Math.random() * 2) * (1 + RARITIES.indexOf(chosen) * 0.6)));
+      atk = Math.floor(12 * chosen.mult * stageScale);
+      hp = Math.floor(90 * chosen.mult * stageScale);
+    }
+
+    return {
+      id: 'eq_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      slot,
+      rarity: chosen.key,
+      name: `[${chosen.key}] ${baseName}`,
+      atk,
+      hp,
+      crit,
+      sellGold: Math.floor(chosen.sell * stageScale)
+    };
+  }
+
+  function equipScore(eq) {
+    if (!eq) return 0;
+    return eq.atk * 4.5 + eq.hp * 0.65 + eq.crit * 35;
+  }
+
+  function formatEquipStat(eq) {
+    const parts = [];
+    if (eq.atk) parts.push(`攻撃+${fmt(eq.atk)}`);
+    if (eq.hp) parts.push(`HP+${fmt(eq.hp)}`);
+    if (eq.crit) parts.push(`会心+${eq.crit}%`);
+    return parts.join(' / ');
+  }
+
+  // --- UI全体更新 ---
+  function renderUI() {
+    const st = getStats();
+    const costs = getCosts();
+    const sInfo = getStageInfo(state.stage);
+
+    document.getElementById('bp-value').textContent = fmt(st.bp);
+    document.getElementById('stage-pill').textContent = `STAGE ${sInfo.code}`;
+    document.getElementById('res-gold').textContent = fmt(state.gold);
+    document.getElementById('res-exp').textContent = fmt(state.exp);
+    document.getElementById('res-gem').textContent = fmt(state.gem);
+
+    document.getElementById('stage-name').textContent = sInfo.title;
+    document.getElementById('idle-rate').textContent = `放置収益: +${fmt(sInfo.goldPerMin)}🪙 /分`;
+
+    // 育成タブ
+    document.getElementById('hero-lv').textContent = state.lv;
+    document.getElementById('hero-rank-label').textContent = `覚醒ランク ★${state.awakenLv} ／ 固有スキル: 星屑の連撃`;
+    document.getElementById('stat-atk').textContent = fmt(st.atk);
+    document.getElementById('stat-hp').textContent = fmt(st.maxHp);
+    document.getElementById('stat-crit').textContent = `${st.crit}%`;
+    document.getElementById('stat-cdmg').textContent = `${st.critDmg}%`;
+
+    document.getElementById('train-lv').textContent = state.trainLv;
+    document.getElementById('awaken-lv').textContent = state.awakenLv;
+    document.getElementById('awaken-next').textContent = state.awakenLv + 1;
+
+    document.getElementById('cost-lvup').textContent = `${fmt(costs.lvup)} ✨`;
+    document.getElementById('cost-train').textContent = `${fmt(costs.train)} 🪙`;
+    document.getElementById('cost-awaken').textContent = `${fmt(costs.awaken)} 💎`;
+
+    document.getElementById('btn-lvup').disabled = state.exp < costs.lvup;
+    document.getElementById('btn-train').disabled = state.gold < costs.train;
+    document.getElementById('btn-awaken').disabled = state.gem < costs.awaken;
+
+    // 装備スロット
+    ['weapon', 'armor', 'relic'].forEach(slot => {
+      const eq = state.equipped[slot];
+      const nameEl = document.getElementById(`slot-${slot}-name`);
+      const statEl = document.getElementById(`slot-${slot}-stat`);
+      if (eq) {
+        nameEl.textContent = eq.name;
+        nameEl.className = `slot-name r-${eq.rarity}`;
+        statEl.textContent = formatEquipStat(eq);
+      } else {
+        nameEl.textContent = '未装備';
+        nameEl.className = 'slot-name r-N';
+        statEl.textContent = '-';
+      }
+    });
+
+    // バッグ描画
+    document.getElementById('bag-count').textContent = state.bag.length;
+    const bagListEl = document.getElementById('bag-list');
+    bagListEl.innerHTML = '';
+    if (state.bag.length === 0) {
+      bagListEl.innerHTML = '<div style="text-align:center;color:var(--muted);font-size:0.75rem;padding:16px;">バッグは空です。敵撃破や召喚で武具を手に入れよう！</div>';
+    } else {
+      state.bag.forEach((item, idx) => {
+        const curEq = state.equipped[item.slot];
+        const isUp = equipScore(item) > equipScore(curEq);
+        const div = document.createElement('div');
+        div.className = 'bag-item';
+        div.innerHTML = `
+          <div>
+            <div class="r-${item.rarity}" style="font-weight:900;">${item.name} ${isUp ? '<span style="color:#34d399;font-size:0.7rem;">▲UP</span>' : ''}</div>
+            <div style="color:#94a3b8;font-size:0.7rem;">${formatEquipStat(item)}</div>
+          </div>
+          <div class="item-actions">
+            <button type="button" class="mini-btn mini-equip" data-idx="${idx}">装備</button>
+            <button type="button" class="mini-btn mini-sell" data-idx="${idx}">+${fmt(item.sellGold)}🪙</button>
+          </div>
+        `;
+        bagListEl.appendChild(div);
+      });
+    }
+
+    // 召喚ボタン
+    document.getElementById('btn-summon-1').disabled = state.gem < 100;
+    document.getElementById('btn-summon-10').disabled = state.gem < 900;
+  }
+
+  // --- 自動探索ループ（1秒ごと） ---
+  function startIdleLoop() {
+    const sInfo = getStageInfo(state.stage);
+    mobMaxHp = Math.floor(sInfo.bossHp * 0.35);
+    mobHp = mobMaxHp;
+
+    setInterval(() => {
+      if (isBossFight) return;
+
+      const st = getStats();
+      const curStage = getStageInfo(state.stage);
+
+      // 味方の通常攻撃アニメーション
+      const heroSvg = document.getElementById('hero-svg');
+      heroSvg.classList.add('hit');
+      setTimeout(() => heroSvg.classList.remove('hit'), 150);
+
+      const isCrit = Math.random() * 100 < st.crit;
+      const dmg = Math.floor(st.atk * (isCrit ? st.critDmg / 100 : 1));
+      mobHp -= dmg;
+
+      document.getElementById('hero-hp-bar').style.width = '100%';
+      document.getElementById('hero-hp-text').textContent = `${fmt(st.maxHp)} / ${fmt(st.maxHp)}`;
+      document.getElementById('enemy-name').textContent = `巡回魔物 Lv.${state.stage * 2}`;
+
+      if (mobHp <= 0) {
+        // 敵撃破報酬
+        const gainGold = Math.max(5, Math.floor(curStage.goldPerMin / 12));
+        const gainExp = Math.max(5, Math.floor(curStage.expPerMin / 12));
+        state.gold += gainGold;
+        state.exp += gainExp;
+
+        let logMsg = `撃破！ +${fmt(gainGold)}🪙 / +${fmt(gainExp)}✨`;
+
+        // 15%の確率で装備ドロップ
+        if (Math.random() < 0.15 && state.bag.length < 20) {
+          const drop = generateEquipment();
+          state.bag.push(drop);
+          logMsg += ` ＆ 🎁${drop.name}獲得！`;
+        }
+
+        document.getElementById('battle-log').textContent = logMsg;
+        mobMaxHp = Math.floor(curStage.bossHp * 0.35);
+        mobHp = mobMaxHp;
+        saveState();
+        renderUI();
+      } else {
+        document.getElementById('battle-log').textContent =
+          `${isCrit ? '💥会心の一撃！ ' : '⚔️攻撃！ '}敵に ${fmt(dmg)} ダメージ`;
+      }
+
+      const pct = Math.max(0, (mobHp / mobMaxHp) * 100);
+      document.getElementById('enemy-hp-bar').style.width = `${pct}%`;
+      document.getElementById('enemy-hp-text').textContent = `${fmt(Math.max(0, mobHp))} / ${fmt(mobMaxHp)}`;
+    }, 1000);
+  }
+
+  // --- ボス挑戦バトル ---
+  document.getElementById('btn-boss').addEventListener('click', () => {
+    if (isBossFight) return;
+    isBossFight = true;
+
+    const btnBoss = document.getElementById('btn-boss');
+    btnBoss.disabled = true;
+    btnBoss.textContent = '🔥 ボス交戦中...';
+
+    const st = getStats();
+    const sInfo = getStageInfo(state.stage);
+
+    heroBattleHp = st.maxHp;
+    bossMaxHp = sInfo.bossHp;
+    bossHp = bossMaxHp;
+    let turn = 0;
+
+    document.getElementById('enemy-name').textContent = sInfo.bossName;
+    document.getElementById('battle-log').textContent = `⚠️ ${sInfo.bossName} が立ちはだかる！`;
+    playTone(440, 'sawtooth', 0.18);
+
+    bossInterval = setInterval(() => {
+      turn++;
+      // 味方ターン（3ターンごとに固有スキル発動）
+      const isSkill = turn % 3 === 0;
+      const isCrit = Math.random() * 100 < st.crit;
+      const mult = (isSkill ? 2.1 : 1.0) * (isCrit ? st.critDmg / 100 : 1.0);
+      const heroDmg = Math.floor(st.atk * mult);
+      bossHp -= heroDmg;
+
+      const heroSvg = document.getElementById('hero-svg');
+      heroSvg.classList.add('hit');
+      setTimeout(() => heroSvg.classList.remove('hit'), 140);
+      playTone(isSkill ? 660 : 520, 'triangle', 0.1);
+
+      document.getElementById('enemy-hp-bar').style.width = `${Math.max(0, (bossHp / bossMaxHp) * 100)}%`;
+      document.getElementById('enemy-hp-text').textContent = `${fmt(Math.max(0, bossHp))} / ${fmt(bossMaxHp)}`;
+
+      if (bossHp <= 0) {
+        clearInterval(bossInterval);
+        isBossFight = false;
+        btnBoss.disabled = false;
+        btnBoss.textContent = '⚔️ ステージボスに挑戦';
+
+        const bonusGem = 50 + (state.stage % 5 === 0 ? 150 : 0);
+        const bonusGold = sInfo.goldPerMin * 3;
+        state.gem += bonusGem;
+        state.gold += bonusGold;
+        state.stage += 1;
+
+        playTone(587, 'triangle', 0.12);
+        setTimeout(() => playTone(880, 'triangle', 0.25), 110);
+
+        document.getElementById('battle-log').textContent =
+          `🎉 ボス撃破！ STAGE ${getStageInfo(state.stage).code} へ進出！（💎+${bonusGem} / 🪙+${fmt(bonusGold)}）`;
+        saveState();
+        renderUI();
+        return;
+      }
+
+      // ボスの反撃
+      const enemyDmg = Math.floor(sInfo.bossAtk * (0.9 + Math.random() * 0.2));
+      heroBattleHp -= enemyDmg;
+
+      const enemySvg = document.getElementById('enemy-svg');
+      enemySvg.classList.add('enemy-hit');
+      setTimeout(() => enemySvg.classList.remove('enemy-hit'), 140);
+
+      document.getElementById('hero-hp-bar').style.width = `${Math.max(0, (heroBattleHp / st.maxHp) * 100)}%`;
+      document.getElementById('hero-hp-text').textContent = `${fmt(Math.max(0, heroBattleHp))} / ${fmt(st.maxHp)}`;
+
+      if (heroBattleHp <= 0 || turn >= 20) {
+        clearInterval(bossInterval);
+        isBossFight = false;
+        btnBoss.disabled = false;
+        btnBoss.textContent = '⚔️ ステージボスに挑戦';
+        playTone(220, 'sawtooth', 0.25);
+
+        document.getElementById('battle-log').textContent =
+          `💀 敗北… 戦姫を育成・装備強化して再挑戦しよう！`;
+        renderUI();
+        return;
+      }
+
+      document.getElementById('battle-log').textContent =
+        `${isSkill ? '🌟固有スキル【星屑の連撃】！ ' : '⚔️ '}ボスに ${fmt(heroDmg)} ／ 被ダメ ${fmt(enemyDmg)}`;
+    }, 650);
+  });
+
+  // --- 高速戦闘（2時間分の放置収益即獲得） ---
+  document.getElementById('btn-fast').addEventListener('click', () => {
+    const sInfo = getStageInfo(state.stage);
+    const gainGold = sInfo.goldPerMin * 120;
+    const gainExp = sInfo.expPerMin * 120;
+    state.gold += gainGold;
+    state.exp += gainExp;
+
+    let dropMsg = '';
+    if (state.bag.length < 20) {
+      const drop = generateEquipment('SR');
+      state.bag.push(drop);
+      dropMsg = ` ＋ ${drop.name}`;
+    }
+
+    playTone(784, 'triangle', 0.18);
+    document.getElementById('battle-log').textContent =
+      `⚡ 高速戦闘完了！ +${fmt(gainGold)}🪙 / +${fmt(gainExp)}✨${dropMsg}`;
+    saveState();
+    renderUI();
+  });
+
+  // --- 育成ボタン処理 ---
+  document.getElementById('btn-lvup').addEventListener('click', () => {
+    const cost = getCosts().lvup;
+    if (state.exp < cost) return;
+    state.exp -= cost;
+    state.lv += 1;
+    playTone(600, 'triangle', 0.1);
+    saveState();
+    renderUI();
+  });
+
+  document.getElementById('btn-train').addEventListener('click', () => {
+    const cost = getCosts().train;
+    if (state.gold < cost) return;
+    state.gold -= cost;
+    state.trainLv += 1;
+    playTone(660, 'triangle', 0.1);
+    saveState();
+    renderUI();
+  });
+
+  document.getElementById('btn-awaken').addEventListener('click', () => {
+    const cost = getCosts().awaken;
+    if (state.gem < cost) return;
+    state.gem -= cost;
+    state.awakenLv += 1;
+    playTone(880, 'triangle', 0.25);
+    saveState();
+    renderUI();
+  });
+
+  // --- バッグ装備＆売却処理 ---
+  document.getElementById('bag-list').addEventListener('click', (e) => {
+    const idx = e.target.getAttribute('data-idx');
+    if (idx === null) return;
+    const i = parseInt(idx);
+    const item = state.bag[i];
+    if (!item) return;
+
+    if (e.target.classList.contains('mini-equip')) {
+      const old = state.equipped[item.slot];
+      state.equipped[item.slot] = item;
+      state.bag.splice(i, 1);
+      if (old) state.bag.push(old);
+      playTone(720, 'triangle', 0.12);
+    } else if (e.target.classList.contains('mini-sell')) {
+      state.gold += item.sellGold;
+      state.bag.splice(i, 1);
+      playTone(480, 'sine', 0.08);
+    }
+    saveState();
+    renderUI();
+  });
+
+  document.getElementById('btn-sell-weak').addEventListener('click', () => {
+    let earned = 0;
+    state.bag = state.bag.filter(item => {
+      const cur = state.equipped[item.slot];
+      if (equipScore(item) <= equipScore(cur)) {
+        earned += item.sellGold;
+        return false;
+      }
+      return true;
+    });
+    if (earned > 0) {
+      state.gold += earned;
+      playTone(520, 'sine', 0.12);
+      document.getElementById('battle-log').textContent = `🪙 不要な武具を一括売却し +${fmt(earned)} 獲得！`;
+      saveState();
+      renderUI();
+    }
+  });
+// --- 聖遺物召喚（ガチャ） ---
+  function doSummon(times) {
+    const cost = times === 10 ? 900 : 100;
+    if (state.gem < cost) return;
+    state.gem -= cost;
+
+    const results = [];
+    for (let i = 0; i < times; i++) {
+      const eq = generateEquipment(times === 10 && i === 9 ? 'SR' : null);
+      results.push(eq);
+      if (state.bag.length < 20) {
+        state.bag.push(eq);
+      } else {
+        // バッグ満杯なら自動売却
+        state.gold += eq.sellGold;
+      }
+    }
+
+    playTone(880, 'triangle', 0.22);
+    const resEl = document.getElementById('summon-result');
+    resEl.innerHTML = results.map(r =>
+      `<div class="r-${r.rarity}" style="font-weight:bold;">✨ ${r.name} (${formatEquipStat(r)})</div>`
+    ).join('');
+
+    saveState();
+    renderUI();
+  }
+
+  document.getElementById('btn-summon-1').addEventListener('click', () => doSummon(1));
+  document.getElementById('btn-summon-10').addEventListener('click', () => doSummon(10));
+
+  // --- タブ切り替え ---
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(`tab-${btn.getAttribute('data-tab')}`).classList.add('active');
+    });
+  });
+
+  // --- オフライン放置報酬計算 ---
+  function checkOfflineReward() {
+    const now = Date.now();
+    const diffSec = Math.floor((now - (state.lastTimestamp || now)) / 1000);
+    if (diffSec >= 60) {
+      const cappedSec = Math.min(diffSec, 12 * 3600); // 最大12時間
+      const mins = Math.floor(cappedSec / 60);
+      const sInfo = getStageInfo(state.stage);
+      const gainGold = sInfo.goldPerMin * mins;
+      const gainExp = sInfo.expPerMin * mins;
+
+      state.gold += gainGold;
+      state.exp += gainExp;
+
+      document.getElementById('offline-text').innerHTML =
+        `放置時間: <strong>${Math.floor(mins / 60)}時間 ${mins % 60}分</strong><br><br>` +
+        `🪙 金貨: <strong>+${fmt(gainGold)}</strong><br>` +
+        `✨ 経験値: <strong>+${fmt(gainExp)}</strong>`;
+      document.getElementById('offline-modal').classList.add('show');
+    }
+    saveState();
+  }
+
+  document.getElementById('btn-close-offline').addEventListener('click', () => {
+    document.getElementById('offline-modal').classList.remove('show');
+    playTone(660, 'triangle', 0.15);
+    renderUI();
+  });
+
+  // --- フッター設定 ---
+  document.getElementById('btn-sound').addEventListener('click', (e) => {
+    soundOn = !soundOn;
+    e.target.textContent = soundOn ? '🔊 効果音: ON' : '🔇 効果音: OFF';
+  });
+
+  document.getElementById('btn-reset-save').addEventListener('click', () => {
+    if (confirm('セーブデータを初期化して最初からやり直しますか？')) {
+      localStorage.removeItem(SAVE_KEY);
+      state = JSON.parse(JSON.stringify(defaultState));
+      saveState();
+      renderUI();
+    }
+  });
+
+  // 起動処理
+  checkOfflineReward();
+  renderUI();
+  startIdleLoop();
+});
+</script>
+</body>
+</html>
